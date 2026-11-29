@@ -3,6 +3,7 @@ package org.lsposed.lsprivilege.data.profile
 import org.lsposed.lsprivilege.data.asValueMap
 import org.lsposed.lsprivilege.data.valueMapOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFailsWith
 import org.junit.Test
 
 class ProfileMergerTest {
@@ -22,6 +23,48 @@ class ProfileMergerTest {
             .get("select_stack").asValueMap()!!
         assertEquals(1L, group["enter_delay_us"])   // explicit value preserved
         assertEquals(200000L, group["timeout_us"])  // missing field filled from preset
+    }
+
+    @Test
+    fun `kernel 4 is accepted alongside 5 and 6`() {
+        for (major in listOf(4L, 5L, 6L)) {
+            val builtin = valueMapOf(
+                "release" to "r",
+                "kernel_major" to major,
+                "execution" to valueMapOf(),
+            )
+            ProfileMerger.resolveMerged(
+                deviceRelease = "r",
+                builtin = builtin,
+                imported = null,
+                overrides = null,
+                tuningExecution = null,
+                pair = CpuPairView(0, 1),
+                routePresets = emptyMap(),
+            )
+        }
+    }
+
+    @Test
+    fun `kernel 3 and 7 are still rejected`() {
+        for (major in listOf(3L, 7L)) {
+            val builtin = valueMapOf(
+                "release" to "r",
+                "kernel_major" to major,
+                "execution" to valueMapOf(),
+            )
+            assertFailsWith<IllegalArgumentException> {
+                ProfileMerger.resolveMerged(
+                    deviceRelease = "r",
+                    builtin = builtin,
+                    imported = null,
+                    overrides = null,
+                    tuningExecution = null,
+                    pair = CpuPairView(0, 1),
+                    routePresets = emptyMap(),
+                )
+            }
+        }
     }
 
     @Test

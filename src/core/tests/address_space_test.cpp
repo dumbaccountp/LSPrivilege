@@ -13,17 +13,20 @@
 #include <cstdio>
 
 namespace {
+    constexpr uint64_t off_dummy() { return 0x2114000; } /* selinux_state, say */
     using lsprivilege::memory::ResolvedAddresses;
     using lsprivilege::memory::SocFamily;
 
     lsprivilege::profile::kernel_offsets make_transport(uint64_t init_cred,
                                                       std::optional<uint64_t> phys_load,
-                                                      std::optional<uint64_t> phys_offset) {
+                                                      std::optional<uint64_t> phys_offset,
+                                                      std::optional<uint64_t> image_base = std::nullopt) {
         lsprivilege::profile::kernel_offsets values{};
         values.uname_r = "test";
         values.offsets.init_cred = init_cred;
         values.misc.kernel_phys_load = phys_load;
         values.misc.kernel_phys_offset = phys_offset;
+        values.misc.kernel_image_base = image_base;
         return values;
     }
 }
@@ -67,6 +70,23 @@ int main() {
         ResolvedAddresses addresses;
         assert(addresses.init_for_soc(&profile, SocFamily::Qcom) == 0);
         assert(addresses.phys_offset == P0_PHYS_OFFSET);
+    }
+
+    /* 39-bit kernel linked at 0xffffff8008080000: the image-base override
+     * moves both the image VA check and the translation span. The
+     * translation still rejects addresses below the override base. */
+    {
+        constexpr uint64_t k39BitImage = 0xffffff8008080000ULL;
+        const auto transport =
+            make_transport(0x1b3ab50, 0x80080000ULL, 0x80000000ULL, k39BitImage);
+        lsprivilege::profile::TargetProfile profile(transport);
+        ResolvedAddresses addresses;
+        assert(addresses.init_for_soc(&profile, SocFamily::Qcom) == 0);
+        assert(addresses.image_base == k39BitImage);
+        assert(addresses.init_cred_image_addr() == k39BitImage + 0x1b3ab50ULL);
+        const uintptr_t alias = addresses.data_alias(k39BitImage + off_dummy());
+        assert(alias != 0);
+        assert(addresses.data_alias(0xffffff8000000000ULL) == 0); /* below override base */
     }
 
     std::puts("address_space_test: ok");

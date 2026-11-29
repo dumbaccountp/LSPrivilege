@@ -606,10 +606,16 @@ fn run(cli: &Cli) -> Result<i32> {
             .split('.')
             .next()
             .and_then(|part| part.parse::<u32>().ok());
-        if major != Some(5) && major != Some(6) {
+        if major != Some(4) && major != Some(5) && major != Some(6) {
             return Err(ExtractError::new(format!(
-                "--format conf needs a 5.x/6.x release, got {release_text}"
+                "--format conf needs a 4.x/5.x/6.x release, got {release_text}"
             )));
+        }
+        if major == Some(4) {
+            eprintln!(
+                "warning: 4.19 profiles are unverified candidates; struct offsets come from \
+                 the source tree and the multicast route ABI, not from an on-device measurement"
+            );
         }
         // Candidate output: emit everything the image actually yielded and
         // leave the rest out. Whether the result is complete enough to run is
@@ -697,7 +703,13 @@ fn run(cli: &Cli) -> Result<i32> {
             "info: {release_text} profile is an unverified candidate; the app validates fields \
              before any execution"
         );
-        let cred: Vec<(String, String)> = if major == Some(5) {
+        let cred: Vec<(String, String)> = if major == Some(4) {
+            // 4.19 images have no BTF; the source-order credential layout is
+            // statically known, so ship the shared 4.19 template. The
+            // reference images come from kallsyms (built-in profile or a
+            // manual pass), not from this template.
+            report::conf_cred_4_19()
+        } else if major == Some(5) {
             let derived_cred = btf.as_ref().and_then(|btf| {
                 let init_cred_off = symbol_offsets.get("off_init_cred").copied().flatten()?;
                 let size = btf.size("cred")?;
@@ -738,6 +750,7 @@ fn run(cli: &Cli) -> Result<i32> {
             route_geometry: &geometry,
             cred: &cred,
             extra_offsets: &extra_offsets,
+            image_base: Some(base),
         })
     } else {
         let report_value = report::build_report(
