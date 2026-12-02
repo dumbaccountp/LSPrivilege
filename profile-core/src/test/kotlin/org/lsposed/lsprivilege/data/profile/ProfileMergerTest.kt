@@ -3,7 +3,7 @@ package org.lsposed.lsprivilege.data.profile
 import org.lsposed.lsprivilege.data.asValueMap
 import org.lsposed.lsprivilege.data.valueMapOf
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFailsWith
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ProfileMergerTest {
@@ -53,7 +53,7 @@ class ProfileMergerTest {
                 "kernel_major" to major,
                 "execution" to valueMapOf(),
             )
-            assertFailsWith<IllegalArgumentException> {
+            assertThrows(IllegalArgumentException::class.java) {
                 ProfileMerger.resolveMerged(
                     deviceRelease = "r",
                     builtin = builtin,
