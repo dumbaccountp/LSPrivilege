@@ -29,8 +29,13 @@ object ProfileMerger {
         pair: CpuPairView,
         routePresets: Map<String, ValueMap>,
     ): ValueMap {
+        /* Deep-copy the shared tuning: the merge mutates its base in place, and
+         * the caller hands us one instance shared by every profile of the run.
+         * Sharing it leaked one profile's overrides into the next documents
+         * (an `execution.stages.w1_attempts` override in a maybe-dirty profile
+         * rewrote the value for every subsequently exported release). */
         val defaults = valueMapOf("release" to deviceRelease).apply {
-            if (tuningExecution != null) put("execution", tuningExecution)
+            if (tuningExecution != null) put("execution", tuningExecution.copyValue().asValueMap())
         }
         val resolved = mergeSource(
             mergeSource(
@@ -60,13 +65,15 @@ object ProfileMerger {
         val routes = execution.mutableChild("routes")
         for (route in RouteNames) {
             val defaults = routePresets[route] ?: continue
+            /* The presets are shared instances; copy them into the profile so
+             * later fills never alias (and can never mutate) the caller's map. */
             val existing = routes[route].asValueMap()
             if (existing == null) {
-                routes[route] = defaults
+                routes[route] = defaults.copyValue().asValueMap()
                 continue
             }
             for ((key, value) in defaults) {
-                if (!existing.containsKey(key)) existing[key] = value
+                if (!existing.containsKey(key)) existing[key] = value.copyValue()
             }
         }
     }
