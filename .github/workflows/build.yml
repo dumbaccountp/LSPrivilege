@@ -211,7 +211,7 @@ jobs:
 
   prerelease:
     name: Pre-release
-    needs: [build-apk, build-extractor-macos, build-extractor-windows]
+    needs: [build-apk, build-extractor-windows]
     runs-on: ubuntu-latest
     if: ${{ success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.ref_type != 'tag' }}
     permissions:
@@ -282,7 +282,6 @@ jobs:
               "- `LSPrivilege-kernel-profiles.zip`: Bundled kernel profiles (HOCON)",
               "- `lsprivilege-extract-android-arm64`: Kernel offset extractor CLI (Android arm64-v8a)",
               "- `lsprivilege-extract-linux-x86_64`: Kernel offset extractor CLI (Linux x86_64)",
-              "- `lsprivilege-extract-macos-universal`: Kernel offset extractor CLI (macOS Universal arm64 + x86_64)",
               "- `lsprivilege-extract-windows-x86_64.exe`: Kernel offset extractor CLI (Windows x86_64)",
               "",
               "#### SHA256 Checksums",
