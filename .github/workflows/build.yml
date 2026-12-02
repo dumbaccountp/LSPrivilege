@@ -174,8 +174,8 @@ jobs:
           name: lsprivilege-extract-android-arm64
           path: tools/extract_rs/lsprivilege-extract-android-arm64
           archive: false
-     
-build-extractor-windows:
+
+  build-extractor-windows:
     name: Build Extractor (Windows)
     runs-on: windows-latest
     steps:
