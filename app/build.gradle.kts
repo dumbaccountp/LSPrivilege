@@ -160,6 +160,13 @@ kotlin {
 // The exporter-agreement test compares against the freshly exported .bin set.
 tasks.withType<Test>().configureEach {
     dependsOn(":profile-core:exportKernelProfiles")
+    testLogging {
+        /* Print the assertion message and full stack trace of every failing
+         * test; the default output only shows the exception class. */
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+    }
 }
 
 tasks.named("preBuild") {

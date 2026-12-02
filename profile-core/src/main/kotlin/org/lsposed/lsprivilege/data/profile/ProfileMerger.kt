@@ -113,7 +113,11 @@ object ProfileMerger {
 
     private fun validateResolved(profile: ValueMap, release: String) {
         require(profile["release"] == release) { "profile release mismatch" }
-        require((profile["kernel_major"] as? Number)?.toInt() in 4..6) { "invalid kernel_major" }
+        /* kernel_major is NOT hard-required here: out-of-range values must
+         * surface as `kernel_major` in invalidPaths so the advanced editor can
+         * show the red row and the run stays blocked, instead of silently
+         * resolving to nothing. The fail-closed structural rejection lives in
+         * ProfileResolver.validateMerged, which the exporter hard-fails on. */
         require(profile.containsKey("execution")) { "missing execution tuning" }
     }
 }

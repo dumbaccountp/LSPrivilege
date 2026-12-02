@@ -58,6 +58,19 @@ jobs:
       - name: Run Kotlin unit tests
         run: ./gradlew :profile-core:test :app:testDebugUnitTest --no-daemon
 
+      - name: Upload unit test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-reports
+          # Module build directories are relocated to the repository-root build/.
+          path: |
+            build/app/reports/tests/testDebugUnitTest
+            build/app/test-results/testDebugUnitTest
+            build/profile-core/reports/tests/test
+            build/profile-core/test-results/test
+          if-no-files-found: ignore
+
       - name: Cache ONDK
         id: ondk-cache
         uses: actions/cache@v6

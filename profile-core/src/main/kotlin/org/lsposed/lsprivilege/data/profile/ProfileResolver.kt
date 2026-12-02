@@ -88,6 +88,16 @@ object ProfileResolver {
                 errors += ConfigError(key, "missing required key")
             }
         }
+        /* Fail-closed kernel gate. The exporter hard-fails on any error, so a
+         * bundled profile outside 4..6 can never ship; the app maps the same
+         * error into invalidPaths so the advanced editor blocks the run with a
+         * visible field row instead of resolving to nothing. */
+        if (profile.containsKey("kernel_major")) {
+            val kernelMajor = (profile["kernel_major"] as? Number)?.toLong()
+            if (kernelMajor == null || kernelMajor < 4L || kernelMajor > 6L) {
+                errors += ConfigError("kernel_major", "unsupported kernel_major (expected 4..6)")
+            }
+        }
         if (route == null || route !in RouteNames) {
             errors += ConfigError("route", "missing or unknown route")
         }

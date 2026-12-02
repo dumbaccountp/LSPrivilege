@@ -16,6 +16,14 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+    }
+}
+
 /**
  * Serializes every bundled HOCON kernel profile into the v2 binary layout the
  * native side reads. The exporter runs the same [ProfileMerger] /

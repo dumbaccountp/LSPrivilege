@@ -3,7 +3,7 @@ package org.lsposed.lsprivilege.data.profile
 import org.lsposed.lsprivilege.data.asValueMap
 import org.lsposed.lsprivilege.data.valueMapOf
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProfileMergerTest {
@@ -46,24 +46,30 @@ class ProfileMergerTest {
     }
 
     @Test
-    fun `kernel 3 and 7 are still rejected`() {
+    fun `kernel 3 and 7 are rejected by the structural validator`() {
         for (major in listOf(3L, 7L)) {
             val builtin = valueMapOf(
                 "release" to "r",
                 "kernel_major" to major,
                 "execution" to valueMapOf(),
             )
-            assertThrows(IllegalArgumentException::class.java) {
-                ProfileMerger.resolveMerged(
-                    deviceRelease = "r",
-                    builtin = builtin,
-                    imported = null,
-                    overrides = null,
-                    tuningExecution = null,
-                    pair = CpuPairView(0, 1),
-                    routePresets = emptyMap(),
-                )
-            }
+            /* The resolver must not hard-fail (the advanced editor stays usable);
+             * the fail-closed structural rejection lives in validateMerged, which
+             * the exporter turns into a hard error and the app into invalidPaths. */
+            val resolved = ProfileMerger.resolveMerged(
+                deviceRelease = "r",
+                builtin = builtin,
+                imported = null,
+                overrides = null,
+                tuningExecution = null,
+                pair = CpuPairView(0, 1),
+                routePresets = emptyMap(),
+            )
+            assertTrue(
+                "kernel_major $major was not rejected",
+                ProfileResolver.validateMerged(resolved, route = null, fallbackTo = null)
+                    .any { it.fieldPath == "kernel_major" },
+            )
         }
     }
 
