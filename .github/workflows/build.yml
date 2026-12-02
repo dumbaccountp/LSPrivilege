@@ -161,46 +161,8 @@ jobs:
           name: lsprivilege-extract-android-arm64
           path: tools/extract_rs/lsprivilege-extract-android-arm64
           archive: false
-
-  build-extractor-macos:
-    name: Build Extractor (macOS)
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - name: Cache Cargo
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            build/extract
-          key: cargo-${{ runner.os }}-${{ hashFiles('tools/extract_rs/Cargo.lock') }}
-
-      - name: Build macOS universal binary
-        working-directory: tools/extract_rs
-        run: |
-          cargo build --release --features http --target aarch64-apple-darwin
-          cargo build --release --features http --target x86_64-apple-darwin
-          mkdir -p bin
-          lipo -create -output bin/lsprivilege-extract-macos-universal \
-            ../../build/extract/aarch64-apple-darwin/release/lsprivilege-extract \
-            ../../build/extract/x86_64-apple-darwin/release/lsprivilege-extract
-
-      - name: Upload Extractor macOS
-        uses: actions/upload-artifact@v7
-        with:
-          name: lsprivilege-extract-macos-universal
-          path: tools/extract_rs/bin/lsprivilege-extract-macos-universal
-          archive: false
-
-  build-extractor-windows:
+     
+build-extractor-windows:
     name: Build Extractor (Windows)
     runs-on: windows-latest
     steps:
