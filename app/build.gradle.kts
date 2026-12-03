@@ -124,8 +124,12 @@ android {
         includeInBundle = false
     }
     // The native exploit runtime is deliberately shipped only for arm64.
+    // ExpiredTargetSdkVersion: this fork is sideloaded, Google Play is not a
+    // distribution channel; targetSdk stays at 28 on purpose (one version
+    // below the oldest target device, Android 10).
     lint {
         disable += "ChromeOsAbiSupport"
+        disable += "ExpiredTargetSdkVersion"
     }
     packaging {
         jniLibs {
