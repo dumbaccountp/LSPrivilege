@@ -369,6 +369,61 @@ class ControllerOverrideTest {
     }
 
     @Test
+    fun `kernel 3 and 7 are reported invalid by the pre-execution validation`() = runBlocking {
+        /* kernel_major ∈ {4,5,6}; anything else must fail closed instead of
+         * being silently clamped or imported. */
+        val deviceRelease = "6.12.38-android16-5-gbe6292a1543d-ab14525421-4k"
+        for (major in listOf(3, 7)) {
+            val report = """
+                schema_version = 1
+                release = "$deviceRelease"
+                kernel_major = $major
+                route { select_stack { waiter_shift = 0 } }
+                fallback { to = "none" }
+                task_struct {
+                  prio = 148
+                  pi_lock = 2540
+                  pi_waiters = 2560
+                  pi_blocked_on = 2584
+                  cred = 2304
+                  seccomp = 2504
+                }
+                offset {
+                  init_task = 37801728
+                  init_cred = 37891184
+                  root_task_group = 40097152
+                  selinux_enforcing = 40408272
+                }
+            """.trimIndent()
+            val root = Files.createTempDirectory("controller-major-$major").toFile()
+            try {
+                val store = UserProfileStore(
+                    directory = root.resolve("user_profiles"),
+                    assetLoader = AssetConfigLoader(context),
+                )
+                store.save("major-$major.conf", report)
+                val controller = AndroidProfileConfigController(
+                    context = context,
+                    filesDir = root,
+                    userProfiles = store,
+                    preferences = context.getSharedPreferences("controller-major-$major", 0)
+                        .also { it.edit().clear().commit() },
+                )
+                val pair = CpuPair(primary = 0, consumer = 1)
+                controller.selectUserProfile("major-$major.conf", deviceRelease, pair)
+
+                val config = controller.load(deviceRelease, pair)
+                assertTrue(
+                    "kernel_major = $major was not rejected: ${config.invalidPaths}",
+                    "kernel_major" in config.invalidPaths,
+                )
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
     fun `pd2361 candidate profile resolves and serializes`() = runBlocking {
         val release = "5.15.178-g3575c47dc7ce-dirty"
         val report = """

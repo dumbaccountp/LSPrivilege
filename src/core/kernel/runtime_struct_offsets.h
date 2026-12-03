@@ -19,9 +19,19 @@ namespace lsprivilege::profile {
                                  fallback);
     }
 
+    /* Absolute image text base: profile override wins, otherwise the compiled
+ * 48-bit default (KIMAGE_TEXT_BASE) keeps every existing device
+ * byte-identical. Kernels linked at another VA must set kernel_image_base. */
+    inline uint64_t image_base() {
+        const kernel_offsets *values = lsprivilege::session::g_exploit_session.profile.values();
+        return (values && values->misc.kernel_image_base)
+                   ? *values->misc.kernel_image_base
+                   : lsprivilege::kernel::KIMAGE_TEXT_BASE;
+    }
+
     template<typename F>
     inline uint64_t symbol_image(F get, uint64_t fallback) {
-        return lsprivilege::kernel::KIMAGE_TEXT_BASE +
+        return image_base() +
                static_cast<uint64_t>(symbol_u32(get, static_cast<uint32_t>(fallback)));
     }
 

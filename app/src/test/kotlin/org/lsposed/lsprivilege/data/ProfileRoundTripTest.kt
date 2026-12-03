@@ -76,6 +76,22 @@ class ProfileRoundTripTest {
     }
 
     @Test
+    fun `kernel_image_base round trips through the wire format`() {
+        /* 39-bit arm64 link base (e.g. 4.19.x), spelled as signed decimal on
+         * the way in (HOCON has no 64-bit hex literal) and restored exactly. */
+        val vals = multicastValues + mapOf(
+            "kernel_major" to 4L,
+            "kernel_image_base" to -549621071872L, // 0xffffff8008080000
+        )
+        val original = document("multicast_waiter", null, vals)
+        assertEquals(0xffffff8008080000uL, original.kernelImageBase)
+        val decoded = NativeProfileDocument.fromBinary(original.toBinary())
+        assertEquals(4u, decoded?.kernelMajor)
+        assertEquals(0xffffff8008080000uL, decoded?.kernelImageBase)
+        assertArrayEquals(original.toBinary(), decoded!!.toBinary())
+    }
+
+    @Test
     fun `multicast round trip exposes route semantics`() {
         val bytes = document("multicast_waiter", "select_stack", multicastValues).toBinary()
         val profile = Profile.fromBinary(bytes)!!

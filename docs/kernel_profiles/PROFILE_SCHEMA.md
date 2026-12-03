@@ -92,7 +92,7 @@ offset { init_task = 34464384, init_cred = 34538824 }
 |---|---|---|
 | `release` | string | Must match the device's `uname -r` exactly (case and suffix). Template files never participate in matching |
 | `schema_version` | int | Always `1` |
-| `kernel_major` | int | `5` or `6`; used for address resolution and sanity checks, not route selection |
+| `kernel_major` | int | `4`, `5` or `6`; used for address resolution and sanity checks, not route selection. `4` covers pre-5.x kernels (e.g. 4.19) with the same schema |
 | `route` | object | Explicit route parent with exactly one branch; see section 3 |
 | `fallback` | object | Fallback declaration (`to` plus an optional `route` branch); see section 3 |
 | geometry | object/int | Grouped by namespace: `task_struct` / `cred` / `offset` / `kernelsnitch`. Include every field of the active route and the shared geometry; use explicit `null` for unavailable values, never `0` as a placeholder. Omit unused route branches except a declared fallback |
@@ -132,7 +132,7 @@ route { multicast_waiter { waiter_off = 96, buffer_size = 264 } }
 |---|:---:|:---:|:---:|
 | `offset.init_task` / `offset.init_cred` / `offset.root_task_group` / `offset.selinux_enforcing` | required | required | required |
 | `task_struct.prio` / `task_struct.pi_lock` / `task_struct.pi_waiters` / `task_struct.pi_blocked_on` / `task_struct.cred` / `task_struct.seccomp` | required | required | required |
-| `kernel_major` ∈ {5,6}, `cred.copy_size`, `cred.caps_count`, and the credential-template bounds | required | required | required |
+| `kernel_major` ∈ {4,5,6}, `cred.copy_size`, `cred.caps_count`, and the credential-template bounds | required | required | required |
 | `route.tcp_zerocopy.compact_waiter` / `route.multicast_waiter.compact_waiter` | required | | required |
 | `route.select_stack.waiter_shift` | | required (0 is valid) | |
 | `route.multicast_waiter.waiter_off` (>0), `route.multicast_waiter.buffer_size`, `route.multicast_waiter.task_offset`, `route.multicast_waiter.lock_offset`, `offset.empty_zero_page`, `kernelsnitch.mm_struct_sz`, `cred.ref_count` (>0) | | | required |
@@ -182,10 +182,11 @@ addresses into runtime addresses.
 |---|---|
 | `offset.init_task` / `offset.init_cred` | `init_task` / `init_cred` offsets relative to the kernel image base |
 | `offset.root_task_group` | `root_task_group` offset |
-| `offset.selinux_enforcing` | `selinux_state.enforcing` offset (W1 writes 0) |
+| `offset.selinux_enforcing` | `selinux_state` symbol offset (struct base). Shipped profiles set the raw `selinux_state` symbol address; the W1 write is tuned to the struct (permissive byte inside it), not to the `enforcing` field's offset |
 | `offset.selinux_blob_sizes` / `offset.security_hook_heads` | SELinux / security-hook offsets |
 | `offset.slide_nfulnl_logger` / `offset.slide_boot_id` / `offset.slide_loggers_0_1` | KASLR slide anchors |
 | `kernel_phys_load` | Kernel physical load address (0 falls back to the SoC formula) |
+| `kernel_image_base` | Absolute link base of the kernel image (`_text`). All `offset.*` values are added to it. Absent falls back to the compiled 48-bit default (`KIMAGE_TEXT_BASE`); kernels linked elsewhere — e.g. 39-bit arm64 images such as 4.19.x — must set it. HOCON has no 64-bit hex literal, so values past 2^63-1 are written as signed decimals (e.g. `-549621071872` for `0xffffff8008080000`) |
 | `kernel_phys_offset` | DRAM base / linear-map `PHYS_OFFSET` used for image→direct-map translation (default: compiled `P0_PHYS_OFFSET = 0x80000000`). Set it for devices whose DRAM base differs (e.g. MTK `0x40000000`). A `boot.img` alone cannot supply it; take it from `/proc/iomem` (the extractor accepts `--iomem`, or a MediaTek `vendor_boot.img`) |
 | `recommend_shizuku` | Whether this kernel recommends the Shizuku path (0/1, default 0 when omitted; advisory only). It is not shown in any editor: for recommended kernels the app **turns the home-screen "Run via Shizuku" switch on at every start**. You can turn it off for the session, and once off the app stops requiring Shizuku for that session |
 

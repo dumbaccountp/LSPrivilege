@@ -73,7 +73,10 @@ namespace lsprivilege::memory {
         }
         *this = ResolvedAddresses{};
         soc = family;
-        const auto image = target::KernelAddress<target::ImageAddressDomain>(kernel::KIMAGE_TEXT_BASE)
+        /* Absolute image text base: profile override wins, otherwise the
+         * compiled default keeps every existing device byte-identical. */
+        image_base = values->misc.kernel_image_base.value_or(kernel::KIMAGE_TEXT_BASE);
+        const auto image = target::KernelAddress<target::ImageAddressDomain>(image_base)
                 .checked_add(values->offsets.init_cred);
         if (!image) {
             errno = ERANGE;
@@ -91,7 +94,7 @@ namespace lsprivilege::memory {
         } else if (soc == SocFamily::Mtk || soc == SocFamily::Google) {
             /* Tensor G4/G5 (zumapro) loads the Image at the DRAM base like MTK. */
             kernel_phys_load = target::KernelAddress<target::PhysicalAddressDomain>(
-                kernel::KIMAGE_TEXT_BASE - kernel::MTK_VADDR_BASE);
+                image_base - kernel::MTK_VADDR_BASE);
         } else if (soc == SocFamily::Xring) {
             kernel_phys_load = target::KernelAddress<target::PhysicalAddressDomain>(
                 kernel::XRING_KERNEL_PHYS_LOAD);
@@ -119,8 +122,8 @@ namespace lsprivilege::memory {
     ResolvedAddresses::data_alias_checked(
         target::KernelAddress<target::ImageAddressDomain> image_address) const noexcept {
         const uintptr_t image = image_address.value();
-        if (image < kernel::KIMAGE_TEXT_BASE) return std::nullopt;
-        const uintptr_t offset = image - kernel::KIMAGE_TEXT_BASE;
+        if (image < image_base) return std::nullopt;
+        const uintptr_t offset = image - image_base;
         const auto physical = kernel_phys_load.checked_add(offset);
         if (!physical || physical->value() < phys_offset) return std::nullopt;
         const uintptr_t direct =

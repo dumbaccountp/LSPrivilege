@@ -80,7 +80,7 @@ offset { init_task = 34464384, init_cred = 34538824 }
 |---|---|---|
 | `release` | string | 必须与设备 `uname -r` 完全一致（区分大小写/后缀）。模板文件不参与匹配 |
 | `schema_version` | int | 固定为 `1` |
-| `kernel_major` | int | `5` 或 `6`；用于地址解析与合法性检查，不决定路由 |
+| `kernel_major` | int | `4`、`5` 或 `6`；用于地址解析与合法性检查，不决定路由。`4` 覆盖 4.19 等 5.x 之前的内核，schema 相同 |
 | `route` | object | 显式路由父项，只含一个分支，见第 3 节 |
 | `fallback` | object | 回退声明（`to` + 可选 `route` 分支），见第 3 节 |
 | 几何字段 | object/int | 按命名空间分组：`task_struct` / `cred` / `offset` / `kernelsnitch`。当前路由的全字段与公共几何必须全部出现；无法提供的值写显式 `null`（不要用 `0` 占位）；非当前路由的分支省略，声明的 fallback 除外 |
@@ -117,7 +117,7 @@ route { multicast_waiter { waiter_off = 96, buffer_size = 264 } }
 |---|:---:|:---:|:---:|
 | `offset.init_task` / `offset.init_cred` / `offset.root_task_group` / `offset.selinux_enforcing` | 必填 | 必填 | 必填 |
 | `task_struct.prio` / `task_struct.pi_lock` / `task_struct.pi_waiters` / `task_struct.pi_blocked_on` / `task_struct.cred` / `task_struct.seccomp` | 必填 | 必填 | 必填 |
-| `kernel_major` ∈ {5,6}、`cred.copy_size`、`cred.caps_count` 及凭据模板边界 | 必填 | 必填 | 必填 |
+| `kernel_major` ∈ {4,5,6}、`cred.copy_size`、`cred.caps_count` 及凭据模板边界 | 必填 | 必填 | 必填 |
 | `route.tcp_zerocopy.compact_waiter` / `route.multicast_waiter.compact_waiter` | 必填 | | 必填 |
 | `route.select_stack.waiter_shift` | | 必填（0 合法） | |
 | `route.multicast_waiter.waiter_off`（>0）、`route.multicast_waiter.buffer_size`、`route.multicast_waiter.task_offset`、`route.multicast_waiter.lock_offset`、`offset.empty_zero_page`、`kernelsnitch.mm_struct_sz`、`cred.ref_count`（>0） | | | 必填 |
@@ -164,10 +164,11 @@ route { multicast_waiter { waiter_off = 96, buffer_size = 264 } }
 |---|---|
 | `offset.init_task` / `offset.init_cred` | `init_task` / `init_cred` 相对内核镜像基址的偏移 |
 | `offset.root_task_group` | `root_task_group` 偏移 |
-| `offset.selinux_enforcing` | `selinux_state.enforcing` 偏移（W1 写 0） |
+| `offset.selinux_enforcing` | `selinux_state` 符号偏移（结构体基址）。发货 profile 填的是原始 `selinux_state` 符号地址；W1 写入针对整个结构体设计（将其中的 permissive 字节清零），而不是 `enforcing` 字段偏移 |
 | `offset.selinux_blob_sizes` / `offset.security_hook_heads` | SELinux/安全钩子相关偏移 |
 | `offset.slide_nfulnl_logger` / `offset.slide_boot_id` / `offset.slide_loggers_0_1` | 地址滑移（KASLR）定位点 |
 | `kernel_phys_load` | 内核物理加载地址（0 时按 SoC 公式回退） |
+| `kernel_image_base` | 内核映像的链接基址（绝对 `_text` 地址），所有 `offset.*` 都会加到它上面。缺省用编译期 48 位默认（`KIMAGE_TEXT_BASE`）；链接在其他地址的内核（如 39 位 arm64 的 4.19.x）必须填写。HOCON 没有 64 位十六进制字面量，超过 2^63-1 的值按有符号十进制书写（例如 `0xffffff8008080000` 写作 `-549621071872`） |
 | `kernel_phys_offset` | DRAM 基址 / linear-map `PHYS_OFFSET`，用于 image→direct-map 换算（缺省用编译期 `P0_PHYS_OFFSET = 0x80000000`）。DRAM 基址不同的设备需填写（如 MTK `0x40000000`）。仅凭 `boot.img` 无法取得，取自 `/proc/iomem`（提取器可用 `--iomem`，或 MediaTek 的 `vendor_boot.img`） |
 | `recommend_shizuku` | 该内核是否建议走 Shizuku（0/1，省略时为 0；仅提示不强制）。不在任何编辑器中显示：推荐内核在**每次启动时自动打开**主页“Run via Shizuku”开关，会话内可手动关闭，关闭后本次会话不再要求 Shizuku |
 

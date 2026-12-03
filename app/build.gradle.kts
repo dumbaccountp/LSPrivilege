@@ -65,8 +65,12 @@ android {
     }
     defaultConfig {
         applicationId = "org.lsposed.lsprivilege"
-        minSdk = 31
-        targetSdk = 37
+        /* Android 9 (Pie, API 28): one version below the oldest supported
+         * device for precaution. The 4.19-kernel target hardware runs Android
+         * 10 (API 29). compileSdk stays current; only installability and the
+         * target-SDK compat surface move. */
+        minSdk = 28
+        targetSdk = 28
         versionCode = gitVersionCode
         versionName = appVersionName
     }
@@ -120,8 +124,12 @@ android {
         includeInBundle = false
     }
     // The native exploit runtime is deliberately shipped only for arm64.
+    // ExpiredTargetSdkVersion: this fork is sideloaded, Google Play is not a
+    // distribution channel; targetSdk stays at 28 on purpose (one version
+    // below the oldest target device, Android 10).
     lint {
         disable += "ChromeOsAbiSupport"
+        disable += "ExpiredTargetSdkVersion"
     }
     packaging {
         jniLibs {
@@ -160,6 +168,13 @@ kotlin {
 // The exporter-agreement test compares against the freshly exported .bin set.
 tasks.withType<Test>().configureEach {
     dependsOn(":profile-core:exportKernelProfiles")
+    testLogging {
+        /* Print the assertion message and full stack trace of every failing
+         * test; the default output only shows the exception class. */
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+    }
 }
 
 tasks.named("preBuild") {

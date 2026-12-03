@@ -55,6 +55,22 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Run Kotlin unit tests
+        run: ./gradlew :profile-core:test :app:testDebugUnitTest --no-daemon
+
+      - name: Upload unit test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-reports
+          # Module build directories are relocated to the repository-root build/.
+          path: |
+            build/app/reports/tests/testDebugUnitTest
+            build/app/test-results/testDebugUnitTest
+            build/profile-core/reports/tests/test
+            build/profile-core/test-results/test
+          if-no-files-found: ignore
+
       - name: Cache ONDK
         id: ondk-cache
         uses: actions/cache@v6
@@ -159,44 +175,6 @@ jobs:
           path: tools/extract_rs/lsprivilege-extract-android-arm64
           archive: false
 
-  build-extractor-macos:
-    name: Build Extractor (macOS)
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - name: Cache Cargo
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            build/extract
-          key: cargo-${{ runner.os }}-${{ hashFiles('tools/extract_rs/Cargo.lock') }}
-
-      - name: Build macOS universal binary
-        working-directory: tools/extract_rs
-        run: |
-          cargo build --release --features http --target aarch64-apple-darwin
-          cargo build --release --features http --target x86_64-apple-darwin
-          mkdir -p bin
-          lipo -create -output bin/lsprivilege-extract-macos-universal \
-            ../../build/extract/aarch64-apple-darwin/release/lsprivilege-extract \
-            ../../build/extract/x86_64-apple-darwin/release/lsprivilege-extract
-
-      - name: Upload Extractor macOS
-        uses: actions/upload-artifact@v7
-        with:
-          name: lsprivilege-extract-macos-universal
-          path: tools/extract_rs/bin/lsprivilege-extract-macos-universal
-          archive: false
-
   build-extractor-windows:
     name: Build Extractor (Windows)
     runs-on: windows-latest
@@ -233,7 +211,7 @@ jobs:
 
   prerelease:
     name: Pre-release
-    needs: [build-apk, build-extractor-macos, build-extractor-windows]
+    needs: [build-apk, build-extractor-windows]
     runs-on: ubuntu-latest
     if: ${{ success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.ref_type != 'tag' }}
     permissions:
@@ -304,7 +282,6 @@ jobs:
               "- `LSPrivilege-kernel-profiles.zip`: Bundled kernel profiles (HOCON)",
               "- `lsprivilege-extract-android-arm64`: Kernel offset extractor CLI (Android arm64-v8a)",
               "- `lsprivilege-extract-linux-x86_64`: Kernel offset extractor CLI (Linux x86_64)",
-              "- `lsprivilege-extract-macos-universal`: Kernel offset extractor CLI (macOS Universal arm64 + x86_64)",
               "- `lsprivilege-extract-windows-x86_64.exe`: Kernel offset extractor CLI (Windows x86_64)",
               "",
               "#### SHA256 Checksums",

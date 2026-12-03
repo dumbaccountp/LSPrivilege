@@ -175,6 +175,26 @@ pub fn conf_cred_6x() -> Vec<(String, String)> {
     .collect()
 }
 
+/// The shared 4.19 credential template (source-order `struct cred`, no
+/// RANDSTRUCT; `kernel_cap_t` is `{__u32 cap[2]}`, so the layout matches the
+/// 5.x shape), in the bundled profile order. `copy_size` is the 4.19
+/// `sizeof(struct cred)` (168); `usage_value` is the multicast route constant.
+/// Reference slots stay `null` so the built-in profile or the importing
+/// author supplies them from kallsyms (`root_user` / `init_user_ns` /
+/// `init_groups`).
+pub fn conf_cred_4_19() -> Vec<(String, String)> {
+    [
+        ("caps_offset", 40),
+        ("copy_size", 168),
+        ("usage_value", 256),
+        ("caps_count", 5),
+        ("caps_value", -1),
+    ]
+    .into_iter()
+    .map(|(key, value)| (key.to_string(), value.to_string()))
+    .collect()
+}
+
 /// The 5.x credential template from the derived `init_cred` values, in the
 /// bundled profile order. Reference images are pre-KASLR kernel VAs rendered
 /// as signed decimals (the profile's spelling).
@@ -224,12 +244,13 @@ pub fn conf_route_geometry(
         {
             vec![("compact_waiter", 1)]
         }
-        // The 5.x one-shot multicast branch runs entirely from probe-derived
-        // constants (waiter_off / buffer_size), BTF-derived rt_mutex_waiter
-        // task/lock offsets and the fixed 5.x waiter-layout flag. Emit all of
-        // them for every 5.x kernel so the generated profile runs without
-        // manual edits; a kernel without BTF omits only the task/lock keys.
-        "multicast_waiter" if major == Some(5) => {
+        // The one-shot multicast branch runs entirely from probe-derived
+        // constants (waiter_off / buffer_size), rt_mutex_waiter task/lock
+        // offsets and the fixed waiter-layout flag. 4.19 shares the 5.x
+        // rt_mutex_waiter ABI (tree_entry@0, pi_tree_entry@24, task@48,
+        // lock@56), so it gets the same treatment; a kernel without BTF omits
+        // only the task/lock keys.
+        "multicast_waiter" if major == Some(5) || major == Some(4) => {
             crate::derive::multicast_geometry_corroborated(structs)
         }
         _ => Vec::new(),
@@ -294,6 +315,11 @@ pub struct ConfInputs<'a> {
     pub route_geometry: &'a [(&'static str, i64)],
     pub cred: &'a [(String, String)],
     pub extra_offsets: &'a ConfExtraOffsets,
+    /// Absolute link base (`_text`) this image resolves `offset.*` against.
+    /// Rendered only for 4.x releases, whose images are not linked at the
+    /// compiled default; signed decimal because HOCON has no 64-bit hex
+    /// literal and the Kotlin reader accepts a Number.
+    pub image_base: Option<u64>,
 }
 
 /// Renders a flattened, self-contained PRIV profile (`--format conf`): no
@@ -324,6 +350,15 @@ pub fn render_conf(input: &ConfInputs<'_>) -> String {
         Some(offset) => format!("kernel_phys_offset = {offset}"),
         None => "kernel_phys_offset = null".to_string(),
     });
+    // 4.x arm64 images are not linked at the compiled default; without an
+    // explicit base the resolved offsets would point at the wrong pages.
+    // 5.x/6.x output is unchanged (it stays absent, native falls back).
+    if major == Some(4) {
+        match input.image_base {
+            Some(base) => lines.push(format!("kernel_image_base = {}", base as i64)),
+            None => lines.push("kernel_image_base = null".to_string()),
+        }
+    }
     if let Some(route) = input.route {
         // The chosen route keeps its whole field universe even when no
         // geometry could be derived, so the import carries the recommendation
@@ -461,8 +496,8 @@ pub fn optional_struct_fields() -> BTreeSet<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::{
-        CONF_TASK_FIELDS, ConfExtraOffsets, ConfInputs, build_report, conf_cred_5x, conf_cred_6x,
-        conf_route_geometry, pselect_waiter_shift_for, render_conf,
+        CONF_TASK_FIELDS, ConfExtraOffsets, ConfInputs, build_report, conf_cred_4_19,
+        conf_cred_5x, conf_cred_6x, conf_route_geometry, pselect_waiter_shift_for, render_conf,
     };
     use crate::derive::Cred5x;
     use std::collections::BTreeMap;
@@ -497,6 +532,7 @@ mod tests {
             route_geometry: &geometry,
             cred: &conf_cred_6x(),
             extra_offsets: &no_extra_offsets(),
+            image_base: None,
         });
         assert!(!out.contains("include"));
         assert!(out.contains("kernel_phys_load = 1073741824"));
@@ -528,10 +564,51 @@ mod tests {
             route_geometry: &geometry,
             cred: &conf_cred_6x(),
             extra_offsets: &no_extra_offsets(),
+            image_base: None,
         });
         assert!(out.contains("tcp_zerocopy {\n    compact_waiter = 1"));
         assert!(out.contains("mm_struct_sz = 1024"));
         assert!(out.contains("kernel_phys_load = null"));
+    }
+
+    #[test]
+    fn conf_4_19_uses_the_static_template_and_multicast_geometry() {
+        let (symbols, structs) = conf_fixture();
+        let geometry =
+            conf_route_geometry("multicast_waiter", "4.19.95-perf+", None, &structs);
+        let out = render_conf(&ConfInputs {
+            release: "4.19.95-perf+",
+            phys: None,
+            phys_offset: None,
+            symbols: &symbols,
+            structs: &structs,
+            route: Some("multicast_waiter"),
+            route_geometry: &geometry,
+            cred: &conf_cred_4_19(),
+            extra_offsets: &ConfExtraOffsets {
+                empty_zero_page: Some(30_560_256),
+            },
+            image_base: Some(0xffff_ff80_0808_0000),
+        });
+        assert!(out.contains("kernel_major = 4"));
+        // 39-bit link base, written as signed decimal (HOCON has no hex literal).
+        assert!(out.contains("kernel_image_base = -549621071872"));
+        assert!(out.contains("multicast_waiter {\n    waiter_off = 96"));
+        assert!(out.contains("buffer_size = 264"));
+        assert!(out.contains("task_offset = 48"));
+        assert!(out.contains("lock_offset = 56"));
+        assert!(out.contains("compact_waiter = 1"));
+        // Unverified release: kernelsnitch defaults stay null.
+        assert!(out.contains("collisions = null"));
+        assert!(out.contains("mm_struct_sz = null"));
+        assert!(out.contains("cred {"));
+        assert!(out.contains("copy_size = 168"));
+        assert!(out.contains("usage_value = 256"));
+        assert!(out.contains("caps_offset = 40"));
+        assert!(out.contains("caps_count = 5"));
+        // Reference slots are left for the built-in profile / the author.
+        assert!(out.contains("ref0_image = null"));
+        assert!(out.contains("empty_zero_page = 30560256"));
     }
 
     #[test]
@@ -566,6 +643,7 @@ mod tests {
             extra_offsets: &ConfExtraOffsets {
                 empty_zero_page: Some(47_529_984),
             },
+            image_base: None,
         });
         assert!(out.contains("multicast_waiter {\n    waiter_off = 96"));
         assert!(out.contains("buffer_size = 264"));
@@ -593,6 +671,16 @@ mod tests {
         assert_eq!(
             conf_route_geometry("select_stack", "6.6.89-android15-8", Some(-2), &structs),
             vec![("waiter_shift", -2)]
+        );
+        assert_eq!(
+            conf_route_geometry("multicast_waiter", "4.19.95-perf+", None, &structs),
+            vec![
+                ("waiter_off", 96),
+                ("buffer_size", 264),
+                ("task_offset", 48),
+                ("lock_offset", 56),
+                ("compact_waiter", 1),
+            ]
         );
         assert!(
             conf_route_geometry("select_stack", "6.6.89-android15-8", None, &structs).is_empty()
@@ -696,6 +784,7 @@ mod tests {
             extra_offsets: &ConfExtraOffsets {
                 empty_zero_page: None,
             },
+            image_base: None,
         });
         assert!(out.contains("route {"));
         assert!(out.contains("multicast_waiter {"));
@@ -715,6 +804,7 @@ mod tests {
             route_geometry: &[],
             cred: &[],
             extra_offsets: &no_extra_offsets(),
+            image_base: None,
         });
         assert!(out.contains("kernelsnitch {"));
         assert!(out.contains("collisions = null"));
@@ -740,6 +830,7 @@ mod tests {
             route_geometry: &geometry,
             cred: &[],
             extra_offsets: &no_extra_offsets(),
+            image_base: None,
         });
         assert!(out.contains("multicast_waiter {\n    waiter_off = 96"));
         assert!(out.contains("buffer_size = 264"));
@@ -901,6 +992,7 @@ mod tests {
             route_geometry: &geometry,
             cred: &cred,
             extra_offsets: &extra,
+            image_base: None,
         });
         let bundled = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),

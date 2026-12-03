@@ -23,6 +23,10 @@ namespace lsprivilege::memory {
         /* DRAM base (linear-map PHYS_OFFSET). Defaults to the compiled
          * P0_PHYS_OFFSET; a profile may override it via kernel_phys_offset. */
         uintptr_t phys_offset = 0;
+        /* Absolute image text base the profile targets. Defaults to the
+         * compiled kImageTextBase; kernels linked elsewhere (e.g. 39-bit)
+         * override it via kernel_image_base. */
+        uint64_t image_base = target::address::kImageTextBase;
         target::KernelAddress<target::ImageAddressDomain> init_cred_image;
 
         int32_t init(const lsprivilege::profile::TargetProfile *profile);

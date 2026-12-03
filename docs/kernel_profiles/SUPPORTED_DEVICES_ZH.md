@@ -6,6 +6,9 @@
 > 请先 root 设备，再按 [MEDIATEK_ZH.md](MEDIATEK_ZH.md) 取得两个物理地址
 > （`kernel_phys_load` / `kernel_phys_offset`）。
 
+标记为**未验证候选，等待设备门禁**的行，其 profile 尚未在该设备上完成冷启动验证；
+在 `docs/analysis/device-gates/` 归档门禁记录之前，请视为实验性用途。
+
 标记为**推荐 Shizuku**的固件，其 profile 中 `recommend_shizuku = 1`。每次启动时，应用会为主页的
 **通过 Shizuku 执行**开关自动打开；你可以在本次会话中关掉它，关掉后应用在本次会话内不再要求 Shizuku。
 
@@ -24,6 +27,7 @@ W3 seccomp bypass，即使并非必需，也能节省时间。
 
 | Kernel                                                 | Devices                                                          |
 |--------------------------------------------------------|------------------------------------------------------------------|
+| `4.19.95-perf+`                                   | Motorola Moto e(7) plus（guam，XT2081）— **未验证候选，等待设备门禁** |
 | `5.10.236-android12-9-00014-gb97c62c4e7d1`             | Sony Xperia 5 IV (SO-54C / PDX-224)                              |
 | `5.15.41-android13-8-g8dc4c75ab7d8-ab1673212412`       | MEIZU 20 Pro · 推荐Shizuku                                        |
 | `5.15.119-android13-8-g6ff5097ee32a-ab1764665171`      | MEIZU 21 Note                                                    |

@@ -6,8 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
-import android.view.WindowInsetsController
 import android.view.WindowManager
+import androidx.core.view.WindowInsetsControllerCompat
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -134,22 +134,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setupSystemBars() {
-        val controller = window.decorView.windowInsetsController ?: return
-        val lightStatus = if (resources.getBoolean(R.bool.window_light_status_bar)) {
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-        } else {
-            0
-        }
-        val lightNavigation = if (resources.getBoolean(R.bool.window_light_navigation_bar)) {
-            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        } else {
-            0
-        }
-        controller.setSystemBarsAppearance(
-            lightStatus or lightNavigation,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-        )
+        /* androidx compat: the platform android.view.WindowInsetsController is
+         * API 30+, which crashed this path on API 28/29 devices with
+         * NoSuchMethodError before any frame was drawn. */
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = resources.getBoolean(R.bool.window_light_status_bar)
+        controller.isAppearanceLightNavigationBars = resources.getBoolean(R.bool.window_light_navigation_bar)
     }
 
     private companion object {
