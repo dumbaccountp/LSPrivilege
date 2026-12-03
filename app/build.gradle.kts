@@ -65,8 +65,12 @@ android {
     }
     defaultConfig {
         applicationId = "org.lsposed.lsprivilege"
-        minSdk = 31
-        targetSdk = 37
+        /* Android 9 (Pie, API 28): one version below the oldest supported
+         * device for precaution. The 4.19-kernel target hardware runs Android
+         * 10 (API 29). compileSdk stays current; only installability and the
+         * target-SDK compat surface move. */
+        minSdk = 28
+        targetSdk = 28
         versionCode = gitVersionCode
         versionName = appVersionName
     }
